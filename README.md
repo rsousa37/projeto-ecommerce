@@ -1,84 +1,127 @@
 # Mini Loja
 
-E-commerce acadêmico simples, desenvolvido como projeto de graduação com HTML, CSS e JavaScript puro. Roda direto no navegador, sem servidor e sem instalação, e guarda os dados no `localStorage`.
+A **Mini Loja** é uma aplicação de comércio eletrônico desenvolvida para fins acadêmicos, utilizando tecnologias fundamentais do desenvolvimento web: HTML5, CSS3 e JavaScript puro.
 
-## Funcionalidades
+O projeto tem como objetivo implementar uma plataforma de e-commerce simplificada, permitindo a autenticação de usuários, a visualização de produtos, o gerenciamento de um carrinho de compras e a finalização de pedidos.
 
-- **Login:** valida usuário e senha e bloqueia as demais telas para quem não entrou.
-- **Listagem de produtos:** exibe nome e preço e permite adicionar ao carrinho.
-- **Carrinho de compras:** mostra os itens com quantidade, permite remover e calcula o total.
-- **Finalizar compra:** confirma o pedido com o valor total e esvazia o carrinho.
-- **Sair:** encerra a sessão e volta para o login.
+A aplicação funciona diretamente no navegador, sem necessidade de instalação de dependências ou configuração de servidor. O armazenamento das informações de sessão e do carrinho é realizado localmente por meio do `localStorage` do navegador.
 
-## Tecnologias
+## Funcionalidades do sistema
 
-- HTML5
-- CSS3
-- JavaScript
-- `localStorage` do navegador para guardar login e carrinho
+- **Autenticação de usuário:** realiza a validação das credenciais de acesso e controla a navegação, restringindo o acesso às demais páginas para usuários não autenticados.
+- **Catálogo de produtos:** apresenta os produtos disponíveis, exibindo seus respectivos nomes e preços, além de permitir a inclusão de itens no carrinho de compras.
+- **Gerenciamento do carrinho:** disponibiliza a visualização dos produtos selecionados, permite a remoção de itens, controla suas quantidades e calcula automaticamente o valor total da compra.
+- **Finalização de pedidos:** realiza a confirmação da compra, apresenta o valor total do pedido e esvazia o carrinho após a conclusão.
+- **Encerramento de sessão:** permite ao usuário finalizar sua sessão de acesso, retornando à tela de login.
+
+## Tecnologias utilizadas
+
+O desenvolvimento da aplicação utiliza as seguintes tecnologias:
+
+- **HTML5:** responsável pela estruturação e organização dos elementos das páginas.
+- **CSS3:** utilizado na estilização e apresentação visual da interface.
+- **JavaScript:** responsável pela implementação das regras de negócio, validações e funcionalidades da aplicação.
+- **LocalStorage:** mecanismo de armazenamento local utilizado para persistir as informações de login e os dados do carrinho de compras no navegador.
 
 ## Estrutura do projeto
 
-```
+A organização dos arquivos foi definida para separar a aplicação, a documentação e os recursos destinados à execução dos testes.
+
+```text
 projeto-ecommerce/
 ├── README.md
-├── dependências.txt        # requisitos para executar o projeto e os testes
-├── docs/                   # documentação
+├── dependências.txt
+├── docs/
 │   ├── requisitos.md
 │   ├── fluxo-de-telas.md
 │   ├── modelo-de-dados.md
 │   └── relatorio.md
-├── src/                    # código da aplicação
+├── src/
 │   ├── login.html
 │   ├── produtos.html
 │   ├── carrinho.html
-│   ├── css/estilo.css
-│   └── js/loja.js          # lógica: login, produtos e carrinho
-└── tests/                  # testes da lógica
+│   ├── css/
+│   │   └── estilo.css
+│   └── js/
+│       └── loja.js
+└── tests/
     ├── testes.js
     └── testes.html
 ```
 
-## Como executar
+### Organização dos diretórios
 
-1. Baixe ou clone o repositório: 
-2. Abra o arquivo `src/login.html` no navegador (clique duas vezes ou arraste para a janela do navegador).
-3. Entre com o usuário de teste:
+- **docs/:** reúne os documentos técnicos e descritivos do projeto.
+- **src/:** contém os arquivos responsáveis pela interface e pelo funcionamento da aplicação.
+- **tests/:** armazena os arquivos utilizados para verificar o comportamento das funcionalidades implementadas.
 
-   | Usuário | Senha |
-   |---------|-------|
-   | aluno   | 1234  |
+## Instalação e execução
 
-Não é preciso instalar nada nem iniciar servidor.
+A aplicação foi desenvolvida para funcionar diretamente em navegadores modernos, dispensando a instalação de ferramentas adicionais ou a inicialização de um servidor.
 
-## Como executar os testes
+Para executar o sistema:
 
-Os testes cobrem o login e o carrinho.
+1. Baixe ou clone o repositório do projeto.
+2. Acesse a pasta `projeto-ecommerce`.
+3. Abra o arquivo `src/login.html` em um navegador.
+4. Utilize as credenciais de acesso disponibilizadas para realizar a autenticação.
 
-**Pelo terminal** (requer Node.js 14 ou superior):
+**Credenciais de acesso para testes:**
 
+| Usuário | Senha |
+|---|---|
+| aluno | 1234 |
+
+## Execução dos testes
+
+O projeto disponibiliza mecanismos de teste para verificar o funcionamento das principais funcionalidades implementadas, especialmente os processos de autenticação e gerenciamento do carrinho de compras.
+
+Existem duas formas de executar os testes:
+
+**1. Pelo terminal**
+
+Requer Node.js versão 14 ou superior.
+
+```bash
 node tests/testes.js
+```
 
-**Pelo navegador:** abra `tests/testes.html`. Atenção: esse modo limpa o login e o carrinho salvos no navegador.
+**2. Pelo navegador**
 
-## Documentação
+Abra diretamente o arquivo:
 
-Os documentos do projeto estão na pasta [`docs/`](docs/):
+```text
+tests/testes.html
+```
 
-- [Requisitos](docs/requisitos.md): objetivos, requisitos funcionais e limitações.
-- [Fluxo de telas](docs/fluxo-de-telas.md): como o usuário navega pela loja.
-- [Modelo de dados](docs/modelo-de-dados.md): dados fixos e o que fica no `localStorage`.
-- [Relatório](docs/relatorio.md): relatório final do projeto.
+**Observação:** a execução dos testes pelo navegador realiza a limpeza dos dados de login e do carrinho armazenados no `localStorage`.
 
-## Equipe
+## Documentação técnica
+
+A documentação complementar está disponível no diretório `docs/`, contemplando diferentes aspectos da implementação e organização do sistema.
+
+- **Requisitos (`requisitos.md`):** apresenta os objetivos do projeto, os requisitos funcionais e as limitações identificadas.
+- **Fluxo de telas (`fluxo-de-telas.md`):** descreve a navegação entre as páginas e as etapas de utilização da aplicação.
+- **Modelo de dados (`modelo-de-dados.md`):** documenta a organização dos dados, incluindo informações fixas e dados armazenados localmente.
+- **Relatório (`relatorio.md`):** apresenta o relatório final do desenvolvimento do projeto.
+
+## Equipe de desenvolvimento
 
 | Integrante | Responsabilidades |
-|------------|-------------------|
-| Robson S. de Sousa| Repositório no GitHub, estilos CSS e documentação |
-| Marcos | Loja, suas funcionalidades e testes |
+|---|---|
+| Robson S. de Sousa | Gerenciamento do repositório GitHub, desenvolvimento dos estilos CSS e elaboração da documentação. |
+| Marcos | Desenvolvimento das funcionalidades da loja, implementação da lógica da aplicação e elaboração dos testes. |
 
-## Limitações conhecidas
+## Limitações técnicas
 
-- A senha fica escrita no código (`src/js/loja.js`).
-- Os dados ficam apenas no navegador de quem usa a loja.
-- Não há pagamento real, cadastro de usuários ou controle de estoque.
+Por se tratar de uma aplicação acadêmica desenvolvida com tecnologias web básicas, o sistema apresenta algumas limitações estruturais:
+
+- **Autenticação simplificada:** as credenciais de acesso estão definidas diretamente no código-fonte, no arquivo `src/js/loja.js`.
+- **Armazenamento local:** os dados são mantidos exclusivamente no navegador do usuário, sem integração com banco de dados ou servidor externo.
+- **Ausência de integração financeira:** o sistema não possui integração com gateways de pagamento ou processamento de transações financeiras reais.
+- **Ausência de cadastro de usuários:** não existe funcionalidade para criação de novas contas ou gerenciamento de registros de usuários.
+- **Ausência de controle de estoque:** a aplicação não realiza monitoramento ou atualização da disponibilidade dos produtos.
+
+---
+
+**Mini Loja — Projeto acadêmico de desenvolvimento web.**
