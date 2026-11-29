@@ -1,84 +1,104 @@
+
+
+````markdown name=README.md
 # Mini Loja
 
-E-commerce acadêmico simples, desenvolvido como projeto de graduação com HTML, CSS e JavaScript puro. Roda direto no navegador, sem servidor e sem instalação, e guarda os dados no `localStorage`.
+Aplicação de e-commerce acadêmica desenvolvida com HTML5, CSS3 e JavaScript puro. Ela roda diretamente no navegador e utiliza `localStorage` para armazenar a sessão e os itens do carrinho.
 
 ## Funcionalidades
 
-- **Login:** valida usuário e senha e bloqueia as demais telas para quem não entrou.
-- **Listagem de produtos:** exibe nome e preço e permite adicionar ao carrinho.
-- **Carrinho de compras:** mostra os itens com quantidade, permite remover e calcula o total.
-- **Finalizar compra:** confirma o pedido com o valor total e esvazia o carrinho.
-- **Sair:** encerra a sessão e volta para o login.
+- Login com validação de usuário e senha
+- Listagem de produtos
+- Adição e remoção de itens no carrinho
+- Cálculo automático do valor total
+- Finalização do pedido
+- Encerramento da sessão
 
 ## Tecnologias
 
 - HTML5
 - CSS3
 - JavaScript
-- `localStorage` do navegador para guardar login e carrinho
+- `localStorage`
 
 ## Estrutura do projeto
 
-```
+```text
 projeto-ecommerce/
 ├── README.md
-├── dependências.txt        # requisitos para executar o projeto e os testes
-├── docs/                   # documentação
+├── dependências.txt
+├── docs/
 │   ├── requisitos.md
 │   ├── fluxo-de-telas.md
 │   ├── modelo-de-dados.md
 │   └── relatorio.md
-├── src/                    # código da aplicação
+├── src/
 │   ├── login.html
 │   ├── produtos.html
 │   ├── carrinho.html
-│   ├── css/estilo.css
-│   └── js/loja.js          # lógica: login, produtos e carrinho
-└── tests/                  # testes da lógica
+│   ├── css/
+│   │   └── estilo.css
+│   └── js/
+│       └── loja.js
+└── tests/
     ├── testes.js
     └── testes.html
 ```
 
+- `docs/`: documentação técnica do projeto
+- `src/`: código da aplicação
+- `tests/`: testes automatizados
+
 ## Como executar
 
-1. Baixe ou clone o repositório: 
-2. Abra o arquivo `src/login.html` no navegador (clique duas vezes ou arraste para a janela do navegador).
-3. Entre com o usuário de teste:
+1. Baixe ou clone o repositório.
+2. Acesse a pasta `projeto-ecommerce`.
+3. Abra `src/login.html` em um navegador moderno.
 
-   | Usuário | Senha |
-   |---------|-------|
-   | aluno   | 1234  |
+Não é necessário iniciar um servidor para utilizar a aplicação.
 
-Não é preciso instalar nada nem iniciar servidor.
+### Credenciais de teste
+
+| Usuário | Senha |
+|---|---|
+| aluno | 1234 |
 
 ## Como executar os testes
 
-Os testes cobrem o login e o carrinho.
+### Pelo terminal
 
-**Pelo terminal** (requer Node.js 14 ou superior):
+Requer Node.js 14 ou superior:
 
+```bash
 node tests/testes.js
+```
 
-**Pelo navegador:** abra `tests/testes.html`. Atenção: esse modo limpa o login e o carrinho salvos no navegador.
+### Pelo navegador
+
+Abra o arquivo `tests/testes.html` em um navegador.
+
+**Atenção:** esse modo limpa os dados de login e carrinho armazenados no `localStorage`.
 
 ## Documentação
 
-Os documentos do projeto estão na pasta [`docs/`](docs/):
-
-- [Requisitos](docs/requisitos.md): objetivos, requisitos funcionais e limitações.
-- [Fluxo de telas](docs/fluxo-de-telas.md): como o usuário navega pela loja.
-- [Modelo de dados](docs/modelo-de-dados.md): dados fixos e o que fica no `localStorage`.
-- [Relatório](docs/relatorio.md): relatório final do projeto.
+- [Requisitos](docs/requisitos.md)
+- [Fluxo de telas](docs/fluxo-de-telas.md)
+- [Modelo de dados](docs/modelo-de-dados.md)
+- [Relatório](docs/relatorio.md)
 
 ## Equipe
 
 | Integrante | Responsabilidades |
-|------------|-------------------|
-| Robson S. de Sousa| Repositório no GitHub, estilos CSS e documentação |
-| Marcos | Loja, suas funcionalidades e testes |
+|---|---|
+| Robson S. de Sousa | Repositório GitHub, estilos CSS e documentação |
+| Marcos | Desenvolvimento da loja, funcionalidades e testes |
 
 ## Limitações conhecidas
 
-- A senha fica escrita no código (`src/js/loja.js`).
-- Os dados ficam apenas no navegador de quem usa a loja.
-- Não há pagamento real, cadastro de usuários ou controle de estoque.
+- A autenticação usa credenciais fixas no código-fonte.
+- Os dados são armazenados apenas no navegador.
+- Não há integração com pagamento real.
+- Não há cadastro de usuários.
+- Não há controle de estoque.
+````
+
