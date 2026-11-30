@@ -14,36 +14,22 @@ env:
 
 jobs:
   # ---------------------------------------------------------------- BUILD
-  build:
-    name: 1 - Build
+docker:
+    needs: coverage
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar o código
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configurar o Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+      - name: Build Docker image
+        run: docker build -t mini-loja:1.0.0 .
 
-      - name: Instalar dependências (a partir do package-lock.json)
-        run: npm ci
-
-      - name: Verificar que os arquivos da loja existem
+      - name: Run container and test with curl
         run: |
-          for arquivo in src/login.html src/produtos.html src/carrinho.html src/css/estilo.css src/js/loja.js; do
-            test -f "$arquivo" || { echo "Arquivo ausente: $arquivo"; exit 1; }
-          done
-
-      - name: Verificar a sintaxe do JavaScript
-        run: node --check src/js/loja.js
-
-      - name: Registrar as versões do ambiente
-        run: |
-          node --version
-          npm --version
-          npm ls --depth=0
+          docker run -d --name mini-loja-ci -p 8080:8080 mini-loja:1.0.0
+          sleep 3
+          curl -fsSL http://localhost:8080/login.html > /dev/null
+          docker rm -f mini-loja-ci
 
   # ---------------------------------------------------------------- TEST
   unit-tests:
