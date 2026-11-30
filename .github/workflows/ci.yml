@@ -140,3 +140,56 @@ jobs:
           path: dist/${{ steps.versao.outputs.nome }}.tar.gz
           if-no-files-found: error
           retention-days: 30
+# --------------------------------------------------------------- DOCKER
+docker:
+name: 4 - Imagem Docker
+needs: coverage
+runs-on: ubuntu-latest
+steps:
+   - name: Baixar o código
+     uses: actions/checkout@v4
+   - name: Definir o nome e a versão da imagem
+   id: imagem
+   run: |
+        VERSAO=$(node -p "require('./package.json').version")
+        echo "tag=mini-loja:${VERSAO}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        echo "arquivo=mini-loja-imagem-v${VERSAO}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+cat >> .github/workflows/ci.yml << 'EOF'
+# --------------------------------------------------------------- DOCKER
+docker:
+name: 4 - Imagem Docker
+needs: coverage
+runs-on: ubuntu-latest
+steps:
+   - name: Baixar o código
+     uses: actions/checkout@v4
+   - name: Definir o nome e a versão da imagem
+   id: imagem
+   run: |
+        VERSAO=$(node -p "require('./package.json').version")
+        echo "tag=mini-loja:${VERSAO}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        echo "arquivo=mini-loja-imagem-v${VERSAO}-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+   - name: Construir a imagem Docker
+   run: docker build -t "${{ steps.imagem.outputs.tag }}" .
+ - name: Listar a imagem construída
+   run: docker images mini-loja
+ - name: Testar a imagem (subir o contêiner e acessar a loja)
+ run: |
+   docker run -d --name mini-loja -p 8080:8080 "${{ steps.imagem.outputs.tag }}"
+   for i in $(seq 1 15); do
+   curl -fsL http://localhost:8080/login.html > /dev/null && break
+   sleep 1
+   done
+   curl -fsL http://localhost:8080/login.html | grep -q "Mini Loja"
+   docker logs mini-loja
+ - name: Exportar a imagem
+   run: |
+     mkdir -p dist
+     docker save "${{ steps.imagem.outputs.tag }}" | gzip > "dist/${{ steps.imagem.outputs.arquivo }}.tar.gz"
+ - name: Publicar a imagem como artefato
+   uses: actions/upload-artifact@v4
+   with:
+     name: ${{ steps.imagem.outputs.arquivo }}
+     path: dist/${{ steps.imagem.outputs.arquivo }}.tar.gz
+     if-no-files-found: error
+     retention-days: 30
