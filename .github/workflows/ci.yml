@@ -35,10 +35,11 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install dependencies and build
-        run: |
-          npm ci
-          npm run build --if-present
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build --if-present
 
   coverage:
     needs: build
@@ -57,16 +58,13 @@ jobs:
         run: npm ci
 
       - name: Run tests with coverage
-        run: npm test -- --coverage
+        run: npm test -- --coverage --watchAll=false
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cobertura-testes
-          path: |
-            coverage/
-            relatorio-cobertura/
-          if-no-files-found: warn
+          name: coverage-report
+          path: coverage/
   # ---------------------------------------------------------------- TEST
   unit-tests:
     name: 2a - Testes unitários
