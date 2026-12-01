@@ -1,0 +1,47 @@
+# Deployment: descreve como a aplicação deve rodar e quantas réplicas existem
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-loja
+  labels:
+    app: mini-loja
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mini-loja
+  template:
+    metadata:
+      labels:
+        app: mini-loja
+    spec:
+      containers:
+        - name: mini-loja
+          image: mini-loja:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: mini-loja-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          # Readiness: o pod só recebe tráfego quando a loja responde
+          readinessProbe:
+            httpGet:
+              path: /login.html
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # Liveness: se a loja parar de responder, o pod é reiniciado (autocura)
+          livenessProbe:
+            httpGet:
+              path: /login.html
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
