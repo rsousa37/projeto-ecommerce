@@ -1,0 +1,86 @@
+---
+- name: Preparar o ambiente e executar a Mini Loja em contêiner
+  hosts: local
+
+  vars:
+    projeto_dir: "{{ playbook_dir }}/../.."
+    imagem: "mini-loja:1.0.0"
+    nome_container: "mini-loja-ansible"
+    porta_externa: 8082
+
+  tasks:
+    - name: Instalar pacotes básicos (git, curl e certificados)
+      become: true
+      ansible.builtin.apt:
+        name:
+          - git
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Garantir que o serviço do Docker está ativo e inicia com o sistema
+      become: true
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Conferir a versão do Docker
+      ansible.builtin.command: docker --version
+      register: versao_docker
+      changed_when: false
+      check_mode: false
+
+    - name: Mostrar a versão do Docker
+      ansible.builtin.debug:
+        msg: "{{ versao_docker.stdout }}"
+
+    - name: Verificar se a imagem da Mini Loja já existe
+      ansible.builtin.command: docker image inspect {{ imagem }}
+      register: imagem_existe
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Construir a imagem (somente se ainda não existir)
+      ansible.builtin.command: docker build -t {{ imagem }} .
+      args:
+        chdir: "{{ projeto_dir }}"
+      when: imagem_existe.rc != 0
+
+    - name: Verificar se o contêiner já existe
+      ansible.builtin.command: docker container inspect {{ nome_container }}
+      register: container_existe
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Criar e iniciar o contêiner (somente se ainda não existir)
+      ansible.builtin.command: >
+        docker run -d --name {{ nome_container }}
+        -p {{ porta_externa }}:8080
+        --restart unless-stopped
+        {{ imagem }}
+      when: container_existe.rc != 0
+
+    - name: Garantir que o contêiner existente está iniciado
+      ansible.builtin.command: docker start {{ nome_container }}
+      when: container_existe.rc == 0
+      changed_when: false
+
+    - name: Testar se a loja responde
+      ansible.builtin.uri:
+        url: "http://localhost:{{ porta_externa }}/login.html"
+        status_code: 200
+      register: resposta
+      retries: 10
+      delay: 2
+      until: resposta.status is defined and resposta.status == 200
+      when: not ansible_check_mode
+
+    - name: Mostrar o resultado
+      ansible.builtin.debug:
+        msg: "Mini Loja no ar em http://localhost:{{ porta_externa }}/login.html"
+      when: not ansible_check_mode
