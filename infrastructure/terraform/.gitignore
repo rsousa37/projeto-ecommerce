@@ -1,0 +1,5 @@
+# Arquivos gerados pelo Terraform (não vão para o Git)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
