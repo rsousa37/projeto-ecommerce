@@ -14,59 +14,37 @@ env:
 
 jobs:
   # ---------------------------------------------------------------- BUILD
-name: CI
-
-on:
-  push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
-
-jobs:
   build:
+    name: 1 - Build
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Baixar o código
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Configurar o Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
 
-      - name: Install dependencies and build
-        run: |
-          npm ci
-          npm run build --if-present
-
-  coverage:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install dependencies
+      - name: Instalar dependências (a partir do package-lock.json)
         run: npm ci
 
-      - name: Run tests with coverage
-        run: npm test -- --coverage
+      - name: Verificar que os arquivos da loja existem
+        run: |
+          for arquivo in src/login.html src/produtos.html src/carrinho.html src/css/estilo.css src/js/loja.js; do
+            test -f "$arquivo" || { echo "Arquivo ausente: $arquivo"; exit 1; }
+          done
 
-      - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cobertura-testes
-          path: |
-            coverage/
-            relatorio-cobertura/
-          if-no-files-found: warn
+      - name: Verificar a sintaxe do JavaScript
+        run: node --check src/js/loja.js
+
+      - name: Registrar as versões do ambiente
+        run: |
+          node --version
+          npm --version
+          npm ls --depth=0
+
   # ---------------------------------------------------------------- TEST
   unit-tests:
     name: 2a - Testes unitários
