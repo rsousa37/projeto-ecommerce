@@ -11,3 +11,5 @@ tests
 dependências.txt
 Dockerfile
 .dockerignore
+
+infrastructure
