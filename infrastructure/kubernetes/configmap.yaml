@@ -1,0 +1,8 @@
+# ConfigMap: guarda configurações da aplicação fora da imagem
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mini-loja-config
+data:
+  AMBIENTE: "desenvolvimento"
+  NOME_LOJA: "Mini Loja"
