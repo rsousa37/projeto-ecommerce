@@ -1,3 +1,9 @@
 node_modules/
 coverage/
 dist/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
