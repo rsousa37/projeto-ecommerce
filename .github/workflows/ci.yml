@@ -1,17 +1,17 @@
-name: CI Mini Loja
+name: DevSecOps Pipeline - Mini Loja
 
 on:
   push:
     branches:
       - main
-      - develop
-      - "feat/**"
-      - "fix/**"
-      - "chore/**"
+      - 'feat/**'
   pull_request:
     branches:
       - main
-      - develop
+
+env:
+  NODE_VERSION: '20'
+
 jobs:
   # ---------------------------------------------------------------- BUILD
   build:
@@ -45,10 +45,74 @@ jobs:
           npm --version
           npm ls --depth=0
 
+  # ------------------------------------------------ SHIFT-LEFT: SAST & SCA
+  sast:
+    name: 1b - SAST (Análise Estática do Código)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Executar Semgrep (SAST)
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/default
+            p/javascript
+            p/owasp-top-ten
+          generateSarif: "1"
+
+      - name: Guardar relatório SAST
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-sast
+          path: semgrep.sarif
+          retention-days: 30
+
+  sca-dependencias:
+    name: 1c - SCA (Análise de Dependências)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Auditar pacotes com npm audit
+        run: npm audit --audit-level=high || true
+
+      - name: Executar Trivy FS (SCA)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'trivy-fs-report.json'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
+
+      - name: Guardar relatório SCA (Dependências)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-sca-dependencias
+          path: trivy-fs-report.json
+          retention-days: 30
+
   # ---------------------------------------------------------------- TEST
   unit-tests:
     name: 2a - Testes unitários
-    needs: build
+    needs: [build, sast, sca-dependencias]
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o código
@@ -65,7 +129,7 @@ jobs:
 
   integration-tests:
     name: 2b - Testes de integração
-    needs: build
+    needs: [build, sast, sca-dependencias]
     runs-on: ubuntu-latest
     steps:
       - name: Baixar o código
@@ -141,9 +205,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # --------------------------------------------------------------- DOCKER
-  docker:
-    name: 4 - Imagem Docker
+  # --------------------------------------------------- DOCKER, SCA & DAST
+  docker-and-dast:
+    name: 4 - Imagem Docker, SCA Container e DAST
     needs: coverage
     runs-on: ubuntu-latest
     steps:
@@ -160,10 +224,24 @@ jobs:
       - name: Construir a imagem Docker
         run: docker build -t "${{ steps.imagem.outputs.tag }}" .
 
-      - name: Listar a imagem construída
-        run: docker images mini-loja
+      - name: SCA da Imagem Docker (Trivy Image)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ steps.imagem.outputs.tag }}
+          format: 'json'
+          output: 'trivy-image-report.json'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
 
-      - name: Testar a imagem (subir o contêiner e acessar a loja)
+      - name: Guardar relatório SCA (Imagem Docker)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-sca-imagem
+          path: trivy-image-report.json
+          retention-days: 30
+
+      - name: Subir contêiner e validar disponibilidade
         run: |
           docker run -d --name mini-loja -p 8080:8080 "${{ steps.imagem.outputs.tag }}"
           for i in $(seq 1 15); do
@@ -171,7 +249,22 @@ jobs:
             sleep 1
           done
           curl -fsL http://localhost:8080/login.html | grep -q "Mini Loja"
-          docker logs mini-loja
+
+      - name: DAST - Varredura dinâmica com OWASP ZAP
+        run: |
+          docker run --rm --network host \
+            -v "${{ github.workspace }}:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://localhost:8080/login.html \
+            -r zap-dast-report.html || true
+
+      - name: Guardar relatório DAST (OWASP ZAP)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-dast-zap
+          path: zap-dast-report.html
+          retention-days: 30
 
       - name: Exportar a imagem
         run: |
@@ -185,3 +278,42 @@ jobs:
           path: dist/${{ steps.imagem.outputs.arquivo }}.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  # ------------------------------------------ DEPLOY DE BAIXO RISCO (BLUE/GREEN)
+  deploy-blue-green:
+    name: 5 - Deploy Blue/Green (Baixo Risco)
+    needs: [artifact, docker-and-dast]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Simular implantação Blue/Green com validação e rollback
+        run: |
+          VERSAO=$(node -p "require('./package.json').version")
+          TAG="mini-loja:${VERSAO}-build${{ github.run_number }}"
+          docker build -t "$TAG" .
+
+          echo "1. Ambiente BLUE (versão estável atual) permanece ativo atendendo tráfego."
+          echo "2. Subindo ambiente GREEN com a nova versão ($TAG) na porta 8081..."
+          docker run -d --name mini-loja-green -p 8081:8080 "$TAG"
+
+          echo "3. Executando Health Check no ambiente GREEN antes de chavear o tráfego..."
+          SAUDAVEL=false
+          for i in $(seq 1 15); do
+            if curl -fsL http://localhost:8081/login.html | grep -q "Mini Loja"; then
+              SAUDAVEL=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$SAUDAVEL" = true ]; then
+            echo "4. Health Check OK! Chaveando tráfego de BLUE para GREEN com zero downtime."
+            echo "5. Ambiente BLUE mantido em standby para rollback imediato caso necessário."
+          else
+            echo "FALHA no Health Check do ambiente GREEN! Executando rollback automático (mantendo BLUE ativo)."
+            docker stop mini-loja-green || true
+            exit 1
+          fi
