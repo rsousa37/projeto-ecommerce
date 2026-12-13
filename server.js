@@ -2,10 +2,36 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const client = require("prom-client");
 const { escreverLog, gerarTraceId } = require("./src/js/logger");
 
 const PORTA = 8080;
 const PASTA_PUBLICA = path.join(__dirname, "src");
+
+const register = new client.Registry();
+client.collectDefaultMetrics({ register });
+
+const httpRequestsTotal = new client.Counter({
+  name: "http_requests_total",
+  help: "Quantidade total de requisições HTTP",
+  labelNames: ["method", "route", "status"],
+  registers: [register],
+});
+
+const httpRequestErrorsTotal = new client.Counter({
+  name: "http_request_errors_total",
+  help: "Quantidade total de requisições com erro HTTP (5xx)",
+  labelNames: ["method", "route", "status"],
+  registers: [register],
+});
+
+const httpRequestDurationSeconds = new client.Histogram({
+  name: "http_request_duration_seconds",
+  help: "Tempo de resposta das requisições HTTP em segundos",
+  labelNames: ["method", "route", "status"],
+  buckets: [0.01, 0.05, 0.1, 0.3, 0.5, 1, 2],
+  registers: [register],
+});
 
 const TIPOS_MIME = {
   ".html": "text/html; charset=utf-8",
@@ -16,9 +42,29 @@ const TIPOS_MIME = {
   ".jpg": "image/jpeg",
 };
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const traceId = req.headers["x-trace-id"] || gerarTraceId();
   res.setHeader("X-Trace-Id", traceId);
+
+  const fimCronometro = httpRequestDurationSeconds.startTimer();
+
+  res.on("finish", () => {
+    const rota = req.url.split("?")[0];
+    const status = String(res.statusCode);
+    const labels = { method: req.method, route: rota, status };
+
+    httpRequestsTotal.inc(labels);
+    fimCronometro(labels);
+
+    if (res.statusCode >= 500) {
+      httpRequestErrorsTotal.inc(labels);
+    }
+  });
+
+  if (req.method === "GET" && req.url === "/metrics") {
+    res.writeHead(200, { "Content-Type": register.contentType });
+    return res.end(await register.metrics());
+  }
 
   if (req.method === "POST" && req.url === "/api/checkout") {
     escreverLog({
@@ -82,7 +128,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORTA, () => {
+server.listen(PORTA, "0.0.0.0", () => {
   escreverLog({
     level: "INFO",
     action: "startup",
