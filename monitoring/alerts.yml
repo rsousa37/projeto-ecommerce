@@ -1,0 +1,26 @@
+groups:
+  - name: alertas_mini_loja
+    rules:
+      - alert: CpuAcimaDe80Porcento
+        expr: rate(process_cpu_seconds_total[1m]) * 100 > 80
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Uso de CPU acima de 80%"
+
+      - alert: TaxaDeErroAcimaDe5Porcento
+        expr: (sum(rate(http_request_errors_total[1m])) / sum(rate(http_requests_total[1m]))) * 100 > 5
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taxa de erro acima de 5%"
+
+      - alert: TempoRespostaAlto
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le)) > 1.0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tempo de resposta p95 acima de 1s"
