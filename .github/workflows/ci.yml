@@ -2,16 +2,16 @@ name: CI Mini Loja
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - develop
+      - "feat/**"
+      - "fix/**"
+      - "chore/**"
   pull_request:
-    branches: [main]
-
-permissions:
-  contents: read
-
-env:
-  NODE_VERSION: "22"
-
+    branches:
+      - main
+      - develop
 jobs:
   # ---------------------------------------------------------------- BUILD
   build:
