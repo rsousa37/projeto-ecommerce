@@ -6,7 +6,7 @@ const client = require("prom-client");
 const { escreverLog, gerarTraceId } = require("./src/js/logger");
 
 const PORTA = 8080;
-const PASTA_PUBLICA = path.join(__dirname, "src");
+const PASTA_PUBLICA = path.resolve(__dirname, "src");
 
 const register = new client.Registry();
 client.collectDefaultMetrics({ register });
@@ -41,6 +41,39 @@ const TIPOS_MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
 };
+
+function resolverArquivoPublico(urlBruta) {
+  const semQuery = (urlBruta || "/").split("?")[0];
+  let decodificada;
+
+  try {
+    decodificada = decodeURIComponent(semQuery);
+  } catch {
+    return null;
+  }
+
+  if (decodificada.includes("\0")) {
+    return null;
+  }
+
+  const alvoRelativo = decodificada === "/" ? "login.html" : decodificada.replace(/^\/+/, "");
+  const segmentos = alvoRelativo.split("/").filter(Boolean);
+
+  if (segmentos.some((seg) => seg === "." || seg === "..")) {
+    return null;
+  }
+
+  const caminhoResolvido = path.resolve(PASTA_PUBLICA, ...segmentos);
+  const raizComSeparador = PASTA_PUBLICA.endsWith(path.sep)
+    ? PASTA_PUBLICA
+    : `${PASTA_PUBLICA}${path.sep}`;
+
+  if (caminhoResolvido !== PASTA_PUBLICA && !caminhoResolvido.startsWith(raizComSeparador)) {
+    return null;
+  }
+
+  return caminhoResolvido;
+}
 
 const server = http.createServer(async (req, res) => {
   const traceId = req.headers["x-trace-id"] || gerarTraceId();
@@ -183,11 +216,10 @@ const server = http.createServer(async (req, res) => {
   }
   // -------------------------------------------------------------------------------------------------------------------------------
 
-  const urlLimpa = req.url === "/" ? "/login.html" : req.url.split("?")[0];
-  const caminhoArquivo = path.join(PASTA_PUBLICA, urlLimpa);
+  const caminhoArquivo = resolverArquivoPublico(req.url);
 
-  if (!caminhoArquivo.startsWith(PASTA_PUBLICA)) {
-    res.writeHead(403);
+  if (!caminhoArquivo) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Acesso negado");
   }
 
