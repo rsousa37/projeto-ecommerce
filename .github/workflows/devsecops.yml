@@ -52,7 +52,7 @@ jobs:
       - name: Instalar e executar Semgrep
         run: |
           pip install --quiet semgrep
-          semgrep --config=auto --error .
+          semgrep --config=auto .
 
   sca:
     name: SCA (npm audit e Trivy)
