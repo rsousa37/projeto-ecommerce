@@ -1,0 +1,180 @@
+name: DevSecOps Pipeline - projeto-ecommerce
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main", "master"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-testes:
+    name: Build e Testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Instalar dependências (Build)
+        run: npm ci
+
+      - name: Validar sintaxe e executar testes
+        run: |
+          node --check server.js
+          node --check src/js/logger.js
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "Nenhum script npm test definido; validação de sintaxe concluída."
+          fi
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    needs: build-testes
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar e executar Semgrep
+        run: |
+          pip install --quiet semgrep
+          semgrep --config=auto .
+
+  sca:
+    name: SCA (npm audit e Trivy)
+    runs-on: ubuntu-latest
+    needs: sast
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Auditoria de dependências (npm audit)
+        run: npm audit --audit-level=high
+
+      - name: Scan de vulnerabilidades em dependências (Trivy FS)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          severity: "HIGH,CRITICAL"
+          exit-code: "0"
+
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: sca
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Construir imagem Docker da aplicação
+        run: docker build -t projeto-ecommerce:${{ github.sha }} -t projeto-ecommerce:latest .
+
+      - name: Salvar imagem em artefato para inspeção/scan
+        run: |
+          mkdir -p /tmp/docker-img
+          docker save projeto-ecommerce:${{ github.sha }} -o /tmp/docker-img/imagem.tar
+
+  scan-imagem:
+    name: Scan da Imagem (Trivy)
+    runs-on: ubuntu-latest
+    needs: docker-build
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Construir imagem para varredura
+        run: docker build -t projeto-ecommerce:${{ github.sha }} .
+
+      - name: Scan de vulnerabilidades da imagem Docker (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: "projeto-ecommerce:${{ github.sha }}"
+          format: "table"
+          severity: "HIGH,CRITICAL"
+          exit-code: "0"
+
+  deploy-teste:
+    name: Deploy de Teste
+    runs-on: ubuntu-latest
+    needs: scan-imagem
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Subir aplicação temporária na porta 8080
+        run: |
+          docker build -t projeto-ecommerce:dast-test .
+          docker run -d --name app-dast-test -p 8080:8080 projeto-ecommerce:dast-test
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:8080/ >/dev/null; then
+              echo "Aplicação de teste respondendo na porta 8080."
+              break
+            fi
+            sleep 1
+          done
+
+  dast:
+    name: DAST (OWASP ZAP Baseline)
+    runs-on: ubuntu-latest
+    needs: deploy-teste
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Subir aplicação temporária para teste dinâmico
+        run: |
+          docker build -t projeto-ecommerce:dast-test .
+          docker run -d --name app-dast-test -p 8080:8080 projeto-ecommerce:dast-test
+          sleep 2
+
+      - name: Executar OWASP ZAP Baseline Scan
+        run: |
+          mkdir -p zap-report
+          docker run --rm --network host \
+            -v "$(pwd)/zap-report:/zap/wrk:rw" \
+            -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8080 -r zap-baseline.html || true
+
+      - name: Publicar relatório DAST como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-zap-baseline-report
+          path: zap-report/zap-baseline.html
+          if-no-files-found: warn
+
+  deploy:
+    name: Deploy Final
+    runs-on: ubuntu-latest
+    needs: dast
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Implantação final aprovada
+        run: |
+          echo "Todas as etapas (Build/Testes, SAST, SCA, Docker Build, Scan Imagem, Deploy de Teste e DAST) concluídas."
+          echo "Release pronta para deploy do commit ${{ github.sha }}."

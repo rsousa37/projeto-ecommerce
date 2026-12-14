@@ -6,7 +6,7 @@ const client = require("prom-client");
 const { escreverLog, gerarTraceId } = require("./src/js/logger");
 
 const PORTA = 8080;
-const PASTA_PUBLICA = path.join(__dirname, "src");
+const PASTA_PUBLICA = path.resolve(__dirname, "src");
 
 const register = new client.Registry();
 client.collectDefaultMetrics({ register });
@@ -42,9 +42,56 @@ const TIPOS_MIME = {
   ".jpg": "image/jpeg",
 };
 
+function resolverArquivoPublico(urlBruta) {
+  const semQuery = (urlBruta || "/").split("?")[0];
+  let decodificada;
+
+  try {
+    decodificada = decodeURIComponent(semQuery);
+  } catch {
+    return null;
+  }
+
+  if (decodificada.includes("\0")) {
+    return null;
+  }
+
+  const alvoRelativo = decodificada === "/" ? "login.html" : decodificada.replace(/^\/+/, "");
+  const segmentos = alvoRelativo.split("/").filter(Boolean);
+
+  if (segmentos.some((seg) => seg === "." || seg === "..")) {
+    return null;
+  }
+
+  const caminhoResolvido = path.resolve(PASTA_PUBLICA, ...segmentos);
+  const raizComSeparador = PASTA_PUBLICA.endsWith(path.sep)
+    ? PASTA_PUBLICA
+    : `${PASTA_PUBLICA}${path.sep}`;
+
+  if (caminhoResolvido !== PASTA_PUBLICA && !caminhoResolvido.startsWith(raizComSeparador)) {
+    return null;
+  }
+
+  return caminhoResolvido;
+}
+
 const server = http.createServer(async (req, res) => {
   const traceId = req.headers["x-trace-id"] || gerarTraceId();
   res.setHeader("X-Trace-Id", traceId);
+
+  // ---------------- Endurecimento DAST: Cabeçalhos de segurança HTTP e diretivas de cache ----------------
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  );
+  res.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  // --------------------------------------------------------------------------------------------
 
   const fimCronometro = httpRequestDurationSeconds.startTimer();
 
@@ -108,11 +155,71 @@ const server = http.createServer(async (req, res) => {
     );
   }
 
-  const urlLimpa = req.url === "/" ? "/login.html" : req.url.split("?")[0];
-  const caminhoArquivo = path.join(PASTA_PUBLICA, urlLimpa);
+  // CORREÇÃO: Substituir eval() por cálculo explícito com validação estrita ------------------------
+  if (req.method === "GET" && req.url.startsWith("/api/debug-calc")) {
+    const urlObj = new URL(req.url, `http://${req.headers.host || `localhost:${PORTA}`}`);
+    const a = Number(urlObj.searchParams.get("a") ?? "2");
+    const b = Number(urlObj.searchParams.get("b") ?? "21");
+    const op = urlObj.searchParams.get("op") || "mul";
 
-  if (!caminhoArquivo.startsWith(PASTA_PUBLICA)) {
-    res.writeHead(403);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Parâmetros 'a' e 'b' devem ser números válidos",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    const operacoes = {
+      add: (x, y) => x + y,
+      sub: (x, y) => x - y,
+      mul: (x, y) => x * y,
+      div: (x, y) => {
+        if (y === 0) return null;
+        return x / y;
+      },
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(operacoes, op)) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Operação inválida. Use: add, sub, mul ou div",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    const resultado = operacoes[op](a, b);
+    if (resultado === null) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Divisão por zero não permitida",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    return res.end(
+      JSON.stringify({
+        a,
+        b,
+        op,
+        resultado,
+        trace_id: traceId,
+      })
+    );
+  }
+  // -------------------------------------------------------------------------------------------------------------------------------
+
+  const caminhoArquivo = resolverArquivoPublico(req.url);
+
+  if (!caminhoArquivo) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Acesso negado");
   }
 
