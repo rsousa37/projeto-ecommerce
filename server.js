@@ -108,6 +108,69 @@ const server = http.createServer(async (req, res) => {
     );
   }
 
+
+// CORREÇÃO: Substituir eval() por cálculo explícito com validação estrita ------------------------
+  if (req.method === "GET" && req.url.startsWith("/api/debug-calc")) {
+    const urlObj = new URL(req.url, `http://${req.headers.host || `localhost:${PORTA}`}`);
+    const a = Number(urlObj.searchParams.get("a") ?? "2");
+    const b = Number(urlObj.searchParams.get("b") ?? "21");
+    const op = urlObj.searchParams.get("op") || "mul";
+
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Parâmetros 'a' e 'b' devem ser números válidos",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    const operacoes = {
+      add: (x, y) => x + y,
+      sub: (x, y) => x - y,
+      mul: (x, y) => x * y,
+      div: (x, y) => {
+        if (y === 0) return null;
+        return x / y;
+      },
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(operacoes, op)) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Operação inválida. Use: add, sub, mul ou div",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    const resultado = operacoes[op](a, b);
+    if (resultado === null) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          erro: "Divisão por zero não permitida",
+          trace_id: traceId,
+        })
+      );
+    }
+
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    return res.end(
+      JSON.stringify({
+        a,
+        b,
+        op,
+        resultado,
+        trace_id: traceId,
+      })
+    );
+  }
+
+// -------------------------------------------------------------------------------------------------------------------------------
+
   const urlLimpa = req.url === "/" ? "/login.html" : req.url.split("?")[0];
   const caminhoArquivo = path.join(PASTA_PUBLICA, urlLimpa);
 
