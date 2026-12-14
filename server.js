@@ -46,6 +46,20 @@ const server = http.createServer(async (req, res) => {
   const traceId = req.headers["x-trace-id"] || gerarTraceId();
   res.setHeader("X-Trace-Id", traceId);
 
+  // ---------------- Endurecimento DAST: Cabeçalhos de segurança HTTP e diretivas de cache ----------------
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  );
+  res.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  // --------------------------------------------------------------------------------------------
+
   const fimCronometro = httpRequestDurationSeconds.startTimer();
 
   res.on("finish", () => {
@@ -108,8 +122,7 @@ const server = http.createServer(async (req, res) => {
     );
   }
 
-
-// CORREÇÃO: Substituir eval() por cálculo explícito com validação estrita ------------------------
+  // CORREÇÃO: Substituir eval() por cálculo explícito com validação estrita ------------------------
   if (req.method === "GET" && req.url.startsWith("/api/debug-calc")) {
     const urlObj = new URL(req.url, `http://${req.headers.host || `localhost:${PORTA}`}`);
     const a = Number(urlObj.searchParams.get("a") ?? "2");
@@ -168,8 +181,7 @@ const server = http.createServer(async (req, res) => {
       })
     );
   }
-
-// -------------------------------------------------------------------------------------------------------------------------------
+  // -------------------------------------------------------------------------------------------------------------------------------
 
   const urlLimpa = req.url === "/" ? "/login.html" : req.url.split("?")[0];
   const caminhoArquivo = path.join(PASTA_PUBLICA, urlLimpa);
